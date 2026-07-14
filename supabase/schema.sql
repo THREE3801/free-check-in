@@ -35,7 +35,7 @@ insert into milestones (title, target_date, kind, status, current_value, target_
 values
   ('通过试用期', '2026-08-08', 'status', 'pending', null, null, 1),
   ('负债清零', '2026-09-30', 'percent', 'pending', null, null, 2),
-  ('攒够 6 个月安全垫', '2026-12-31', 'percent', 'pending', null, null, 3),
+  ('攒够六个月基本启动资金', '2026-12-31', 'percent', 'pending', null, null, 3),
   ('储蓄突破第一个大目标', '2027-06-30', 'percent', 'pending', null, null, 4),
   ('X 日更满 90 天', '2026-10-13', 'auto_streak', 'pending', null, 90, 5)
 on conflict (title) do nothing;
