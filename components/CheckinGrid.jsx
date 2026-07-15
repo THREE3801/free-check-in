@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 const STATUS_STYLE = {
@@ -13,18 +13,40 @@ export default function CheckinGrid({ days, today, yesterdayStatus, isAdmin }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [revival, setRevival] = useState(false);
+  // null = 跟随服务端;true/false = 乐观覆盖今天的格子,等 refresh 落地后归还
+  const [optimisticToday, setOptimisticToday] = useState(null);
+
+  const serverTodayDone = days.find((d) => d.date === today)?.status === "done";
+  const effectiveTodayDone = optimisticToday ?? serverTodayDone;
+
+  useEffect(() => {
+    if (optimisticToday !== null && optimisticToday === serverTodayDone) {
+      setOptimisticToday(null);
+    }
+  }, [optimisticToday, serverTodayDone]);
 
   const handleToggleToday = async () => {
     if (!isAdmin || pending) return;
     setPending(true);
-    const wasMissedYesterday = yesterdayStatus === "missed";
+    const next = !effectiveTodayDone;
+    // 立即变色,不等网络
+    setOptimisticToday(next);
+    setRevival(next && yesterdayStatus === "missed");
     try {
-      const res = await fetch("/api/checkin", { method: "POST" });
+      const res = await fetch("/api/checkin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ done: next }),
+      });
       const data = await res.json();
-      if (data.ok && data.done && wasMissedYesterday) {
-        setRevival(true);
+      if (!data.ok) {
+        setOptimisticToday(null);
+        setRevival(false);
       }
       router.refresh();
+    } catch {
+      setOptimisticToday(null);
+      setRevival(false);
     } finally {
       setPending(false);
     }
@@ -42,16 +64,18 @@ export default function CheckinGrid({ days, today, yesterdayStatus, isAdmin }) {
       >
         {days.map((d) => {
           const isToday = d.date === today;
+          const status = isToday ? (effectiveTodayDone ? "done" : "missed") : d.status;
           return (
             <button
               key={d.date}
               type="button"
               onClick={isToday ? handleToggleToday : undefined}
-              disabled={!isToday || !isAdmin || pending}
-              title={`${d.date} · ${d.status === "done" ? "已完成" : d.status === "missed" ? "已错过" : "未到日期"}`}
+              disabled={!isToday || !isAdmin}
+              title={`${d.date} · ${status === "done" ? "已完成" : status === "missed" ? "已错过" : "未到日期"}`}
               className="aspect-square rounded-[3px]"
               style={{
-                ...STATUS_STYLE[d.status],
+                ...STATUS_STYLE[status],
+                transition: "background-color .15s ease",
                 outline: isToday ? "2px solid var(--accent)" : "none",
                 outlineOffset: "1px",
                 cursor: isToday && isAdmin ? "pointer" : "default",

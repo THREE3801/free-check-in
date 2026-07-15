@@ -18,27 +18,21 @@ function MilestoneEditForm({ milestone, onDone }) {
   const [currentValue, setCurrentValue] = useState(milestone.current_value ?? "");
   const [targetValue, setTargetValue] = useState(milestone.target_value ?? "");
   const [targetDate, setTargetDate] = useState(milestone.target_date || "");
-  const [saving, setSaving] = useState(false);
-
   const save = async () => {
-    setSaving(true);
-    try {
-      const patch = { target_date: targetDate || null };
-      if (milestone.kind === "status") patch.status = status;
-      if (milestone.kind === "percent") {
-        patch.current_value = currentValue === "" ? "" : Number(currentValue);
-        patch.target_value = targetValue === "" ? "" : Number(targetValue);
-      }
-      await fetch(`/api/milestones/${milestone.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      router.refresh();
-      onDone();
-    } finally {
-      setSaving(false);
+    const patch = { target_date: targetDate || null };
+    if (milestone.kind === "status") patch.status = status;
+    if (milestone.kind === "percent") {
+      patch.current_value = currentValue === "" ? "" : Number(currentValue);
+      patch.target_value = targetValue === "" ? "" : Number(targetValue);
     }
+    // 立即关表单,请求在后台完成后刷新数据
+    onDone();
+    await fetch(`/api/milestones/${milestone.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    router.refresh();
   };
 
   return (
@@ -91,7 +85,6 @@ function MilestoneEditForm({ milestone, onDone }) {
         <button
           type="button"
           onClick={save}
-          disabled={saving}
           className="px-3 py-1 text-xs rounded"
           style={{ background: "var(--text)", color: "var(--bg)" }}
         >
@@ -152,22 +145,15 @@ function NewMilestoneForm({ onDone }) {
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState("status");
   const [targetDate, setTargetDate] = useState("");
-  const [saving, setSaving] = useState(false);
-
   const save = async () => {
     if (!title.trim()) return;
-    setSaving(true);
-    try {
-      await fetch("/api/milestones", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, kind, target_date: targetDate || null }),
-      });
-      router.refresh();
-      onDone();
-    } finally {
-      setSaving(false);
-    }
+    onDone();
+    await fetch("/api/milestones", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, kind, target_date: targetDate || null }),
+    });
+    router.refresh();
   };
 
   return (
@@ -204,7 +190,7 @@ function NewMilestoneForm({ onDone }) {
         <button
           type="button"
           onClick={save}
-          disabled={saving || !title.trim()}
+          disabled={!title.trim()}
           className="px-3 py-1 text-xs rounded disabled:opacity-40"
           style={{ background: "var(--text)", color: "var(--bg)" }}
         >
